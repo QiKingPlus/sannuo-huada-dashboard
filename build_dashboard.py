@@ -274,6 +274,21 @@ for r in rows:
     monthly[m]['revenue'] += r['amount']
     monthly[m]['customers'].add(r['phone'])
 
+# 月度 × 顾问（当月顾问销售情况）
+month_advisor = defaultdict(lambda: defaultdict(
+    lambda: {'orders': 0, 'revenue': 0.0, 'customers': set(), 'products': Counter()}))
+month_customers = defaultdict(set)
+for r in rows:
+    if r['date'] == 'unknown':
+        continue
+    m = str(r['date'])[:7]
+    st = month_advisor[m][r['sales']]
+    st['orders'] += 1
+    st['revenue'] += r['amount']
+    st['customers'].add(r['phone'])
+    st['products'][r['category']] += 1
+    month_customers[m].add(r['phone'])
+
 # 产品结构
 product_stats = defaultdict(lambda: {'orders': 0, 'revenue': 0})
 for r in rows:
@@ -386,6 +401,91 @@ for m, s in monthly_sorted:
         <td>{len(s['customers'])}</td>
         <td>¥{avg:,.0f}</td>
     </tr>"""
+
+# ─── 当月顾问销售情况 ───────────────────────────────────────
+all_months = sorted(monthly.keys())
+_today_month = datetime.now().strftime('%Y-%m')
+# 优先取自然月；若当月尚无成交数据，回退到最新有数据的月份
+cur_month = _today_month if _today_month in monthly else (all_months[-1] if all_months else '')
+cur_month_is_today = (cur_month == _today_month)
+
+
+def month_advisor_items(m):
+    """某月各顾问的销售明细（营收降序，营收相同按姓名排序保证构建确定性）"""
+    adv = month_advisor.get(m, {})
+    tot_rev = sum(s['revenue'] for s in adv.values())
+    items = []
+    for name, s in sorted(adv.items(), key=lambda x: (-x[1]['revenue'], x[0])):
+        base = base_data.get(name, {}).get('base', 0)
+        items.append({
+            'name': name,
+            'orders': s['orders'],
+            'revenue': round(s['revenue'], 2),
+            'customers': len(s['customers']),
+            'asp': round(s['revenue'] / s['orders'], 2) if s['orders'] else 0,
+            'share': round(s['revenue'] / tot_rev * 100, 1) if tot_rev else 0,
+            'vpc': round(s['revenue'] / base, 1) if base else 0,
+            'top': s['products'].most_common(1)[0][0] if s['products'] else '—',
+        })
+    return items
+
+
+mc_payload = {}
+for m in all_months:
+    its = month_advisor_items(m)
+    mc_payload[m] = {
+        'label': m.replace('-', '年') + '月',
+        'orders': sum(i['orders'] for i in its),
+        'revenue': round(sum(i['revenue'] for i in its), 2),
+        'customers': len(month_customers.get(m, set())),
+        'items': its,
+    }
+mc_payload_json = json.dumps(mc_payload, ensure_ascii=False)
+
+# 月份下拉选项
+mc_month_options = ""
+for m in all_months:
+    sel = ' selected' if m == cur_month else ''
+    mc_month_options += f'<option value="{m}"{sel}>{m.replace("-", "年")}月</option>'
+
+# 默认月份（当月）明细表 —— 服务端渲染，JS 切换时再重绘
+mc_default_items = mc_payload.get(cur_month, {}).get('items', [])
+mc_tot_orders = mc_payload.get(cur_month, {}).get('orders', 0)
+mc_tot_rev = mc_payload.get(cur_month, {}).get('revenue', 0)
+mc_tot_cust = mc_payload.get(cur_month, {}).get('customers', 0)
+mc_avg_asp = (mc_tot_rev / mc_tot_orders) if mc_tot_orders else 0
+mc_table_rows = ""
+for i, it in enumerate(mc_default_items, 1):
+    mc_table_rows += f"""
+    <tr>
+        <td>{i}</td>
+        <td><strong>{it['name']}</strong></td>
+        <td>{it['orders']}</td>
+        <td>¥{it['revenue']:,.0f}</td>
+        <td>{it['customers']}</td>
+        <td>¥{it['asp']:,.0f}</td>
+        <td>{it['share']}%</td>
+        <td>{'¥' + format(it['vpc'], '.1f') if it['vpc'] else '—'}</td>
+        <td>{it['top']}</td>
+    </tr>"""
+mc_table_rows += f"""
+    <tr style="background:#f8f9fa; font-weight:600;">
+        <td></td>
+        <td>合计/均值</td>
+        <td>{mc_tot_orders}</td>
+        <td>¥{mc_tot_rev:,.0f}</td>
+        <td>{mc_tot_cust}</td>
+        <td>¥{mc_avg_asp:,.0f}</td>
+        <td>100%</td>
+        <td>—</td>
+        <td>—</td>
+    </tr>"""
+
+# 当月未开单顾问（全员中当月无成交者）
+mc_active = set(month_advisor.get(cur_month, {}).keys())
+mc_zero = [n for n in sorted(counselor_stats.keys()) if n not in mc_active]
+mc_zero_text = '、'.join(mc_zero) if mc_zero else '无'
+mc_scope_text = ('当月' if cur_month_is_today else '最新有数据月份') + f'（{cur_month.replace("-", "年")}月）'
 
 # 产品数据
 prod_labels = [p[0] for p in product_sorted]
@@ -504,6 +604,14 @@ tr:hover td {{ background: #fafbfc; }}
 .badge-green {{ background: #d4edda; color: #155724; }}
 .badge-red {{ background: #f8d7da; color: #721c24; }}
 .badge-blue {{ background: #d1ecf1; color: #0c5460; }}
+.picker-wrap {{ margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 400; color: #6b7484; }}
+.picker-wrap select {{ padding: 6px 10px; border: 1px solid #dfe3e8; border-radius: 8px; background: #fff; font-size: 13px; color: #333; cursor: pointer; }}
+.picker-wrap select:focus {{ outline: none; border-color: #667eea; }}
+.mc-summary {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }}
+.mc-chip {{ background: #f7f9fc; border: 1px solid #e8ecf3; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }}
+.chip-label {{ font-size: 12px; color: #8a93a3; }}
+.chip-value {{ font-size: 19px; font-weight: 700; color: #33415c; }}
+.mc-table-wrap {{ margin-top: 20px; }}
 </style>
 </head>
 <body>
@@ -585,6 +693,35 @@ tr:hover td {{ background: #fafbfc; }}
             <thead><tr><th>月份</th><th>订单数</th><th>营收</th><th>成交客户</th><th>月均客单</th></tr></thead>
             <tbody>{monthly_table_rows}</tbody>
         </table>
+    </div>
+</div>
+
+<div class="dashboard">
+    <div class="card full-width">
+        <div class="card-title">
+            🗓️ 当月顾问销售情况
+            <span class="picker-wrap">
+                <span>月份</span>
+                <select id="mcMonthSelect">{mc_month_options}</select>
+            </span>
+        </div>
+        <div class="mc-summary">
+            <div class="mc-chip"><span class="chip-label">当月营收</span><span class="chip-value" id="mcRev">¥{mc_tot_rev:,.0f}</span></div>
+            <div class="mc-chip"><span class="chip-label">当月订单</span><span class="chip-value" id="mcOrders">{mc_tot_orders} 单</span></div>
+            <div class="mc-chip"><span class="chip-label">成交客户</span><span class="chip-value" id="mcCust">{mc_tot_cust} 人</span></div>
+            <div class="mc-chip"><span class="chip-label">有成交顾问</span><span class="chip-value" id="mcActive">{len(mc_default_items)} 人</span></div>
+        </div>
+        <div class="chart-wrap" style="height: 320px;"><canvas id="mcChart"></canvas></div>
+        <div class="mc-table-wrap">
+            <table>
+                <thead><tr><th>#</th><th>顾问</th><th>订单数</th><th>营收</th><th>成交客户</th><th>客单价</th><th>营收占比</th><th>当月单客价值</th><th>主力产品</th></tr></thead>
+                <tbody id="mcTableBody">{mc_table_rows}</tbody>
+            </table>
+        </div>
+        <div class="chart-note">
+            口径：默认展示{mc_scope_text}，可切换月份；单客价值 = 当月营收 ÷ 该顾问客户基盘（基盘为累计值，啦啦/ella 等无基盘记录显示「—」）。<br>
+            当月未开单顾问：{mc_zero_text}（顾问总人数 {len(counselor_stats)} 人）
+        </div>
     </div>
 </div>
 
@@ -746,6 +883,95 @@ new Chart(document.getElementById('dailyChart'), {{
         }}
     }}
 }});
+
+// 当月顾问销售情况（可切换月份）
+const MC_DATA = {mc_payload_json};
+const MC_COLORS = ['#667eea','#764ba2','#4facfe','#43e97b','#30cfd0','#f093fb','#fa709a','#fee140','#a8edea'];
+
+const mcChart = new Chart(document.getElementById('mcChart'), {{
+    type: 'bar',
+    data: {{
+        labels: [],
+        datasets: [
+            {{
+                label: '营收 (¥)',
+                data: [],
+                backgroundColor: MC_COLORS,
+                borderRadius: 6,
+                yAxisID: 'y',
+                order: 1
+            }},
+            {{
+                label: '订单数',
+                data: [],
+                type: 'line',
+                borderColor: '#43e97b',
+                backgroundColor: 'transparent',
+                borderWidth: 2,
+                pointRadius: 4,
+                pointBackgroundColor: '#43e97b',
+                tension: 0.3,
+                yAxisID: 'y1',
+                order: 0
+            }}
+        ]
+    }},
+    options: {{
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: {{ mode: 'index', intersect: false }},
+        plugins: {{ legend: {{ position: 'top', labels: {{ usePointStyle: true }} }} }},
+        scales: {{
+            y: {{ position: 'left', title: {{ display: true, text: '营收 (¥)' }}, grid: {{ color: '#f0f0f0' }} }},
+            y1: {{ position: 'right', title: {{ display: true, text: '订单数' }}, grid: {{ display: false }}, min: 0 }}
+        }}
+    }}
+}});
+
+function mcFmt(v) {{ return '¥' + Number(v).toLocaleString('zh-CN', {{ maximumFractionDigits: 0 }}); }}
+
+function mcRender(m) {{
+    const d = MC_DATA[m];
+    if (!d) return;
+    const items = d.items;
+    mcChart.data.labels = items.map(it => it.name);
+    mcChart.data.datasets[0].data = items.map(it => it.revenue);
+    mcChart.data.datasets[0].backgroundColor = items.map((_, i) => MC_COLORS[i % MC_COLORS.length]);
+    mcChart.data.datasets[1].data = items.map(it => it.orders);
+    mcChart.update();
+
+    document.getElementById('mcRev').textContent = mcFmt(d.revenue);
+    document.getElementById('mcOrders').textContent = d.orders + ' 单';
+    document.getElementById('mcCust').textContent = d.customers + ' 人';
+    document.getElementById('mcActive').textContent = items.length + ' 人';
+
+    let rows = '';
+    items.forEach((it, i) => {{
+        rows += '<tr><td>' + (i + 1) + '</td>'
+              + '<td><strong>' + it.name + '</strong></td>'
+              + '<td>' + it.orders + '</td>'
+              + '<td>' + mcFmt(it.revenue) + '</td>'
+              + '<td>' + it.customers + '</td>'
+              + '<td>¥' + Math.round(it.asp) + '</td>'
+              + '<td>' + it.share + '%</td>'
+              + '<td>' + (it.vpc ? '¥' + Number(it.vpc).toFixed(1) : '—') + '</td>'
+              + '<td>' + it.top + '</td></tr>';
+    }});
+    rows += '<tr style="background:#f8f9fa; font-weight:600;">'
+          + '<td></td><td>合计/均值</td>'
+          + '<td>' + d.orders + '</td>'
+          + '<td>' + mcFmt(d.revenue) + '</td>'
+          + '<td>' + d.customers + '</td>'
+          + '<td>¥' + (d.orders ? Math.round(d.revenue / d.orders) : 0) + '</td>'
+          + '<td>100%</td><td>—</td><td>—</td></tr>';
+    document.getElementById('mcTableBody').innerHTML = rows;
+}}
+
+const mcSel = document.getElementById('mcMonthSelect');
+if (mcSel) {{
+    mcSel.addEventListener('change', function(e) {{ mcRender(e.target.value); }});
+    mcRender(mcSel.value);
+}}
 
 // 顾问业绩
 new Chart(document.getElementById('counselorChart'), {{
@@ -1053,6 +1279,13 @@ print("── 月度成交 ──")
 for m, s in monthly_sorted:
     avg = s['revenue'] / s['orders'] if s['orders'] else 0
     print(f"  {m}: {s['orders']}单 ¥{s['revenue']:,.0f} 客户{len(s['customers'])}人 客单¥{avg:,.0f}")
+print()
+print(f"── 当月顾问销售情况 · {mc_scope_text} ──")
+for i, it in enumerate(mc_default_items, 1):
+    print(f"  {i}. {it['name']}: {it['orders']}单 ¥{it['revenue']:,.0f} "
+          f"客户{it['customers']}人 客单¥{it['asp']:,.0f} 占比{it['share']}% "
+          f"单客价值{'¥' + format(it['vpc'], '.1f') if it['vpc'] else '—'} 主力产品{it['top']}")
+print(f"  合计: {mc_tot_orders}单 ¥{mc_tot_rev:,.0f} 客户{mc_tot_cust}人 | 未开单: {mc_zero_text}")
 print()
 print("── 需求分布 ──")
 for d, c in demand_sorted:

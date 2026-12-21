@@ -35,6 +35,14 @@ tr:hover td { background: #fafbfc; }
 .badge-green { background: #d4edda; color: #155724; }
 .badge-red { background: #f8d7da; color: #721c24; }
 .badge-blue { background: #d1ecf1; color: #0c5460; }
+.picker-wrap { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 400; color: #6b7484; }
+.picker-wrap select { padding: 6px 10px; border: 1px solid #dfe3e8; border-radius: 8px; background: #fff; font-size: 13px; color: #333; cursor: pointer; }
+.picker-wrap select:focus { outline: none; border-color: #667eea; }
+.mc-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.mc-chip { background: #f7f9fc; border: 1px solid #e8ecf3; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.chip-label { font-size: 12px; color: #8a93a3; }
+.chip-value { font-size: 19px; font-weight: 700; color: #33415c; }
+.mc-table-wrap { margin-top: 20px; }
 </style>
 </head>
 <body>
@@ -172,6 +180,68 @@ tr:hover td { background: #fafbfc; }
         <td>¥692</td>
     </tr></tbody>
         </table>
+    </div>
+</div>
+
+<div class="dashboard">
+    <div class="card full-width">
+        <div class="card-title">
+            🗓️ 当月顾问销售情况
+            <span class="picker-wrap">
+                <span>月份</span>
+                <select id="mcMonthSelect"><option value="2026-05">2026年05月</option><option value="2026-06">2026年06月</option><option value="2026-07">2026年07月</option><option value="2026-08">2026年08月</option><option value="2026-09">2026年09月</option><option value="2026-10">2026年10月</option><option value="2026-11">2026年11月</option><option value="2026-12" selected>2026年12月</option></select>
+            </span>
+        </div>
+        <div class="mc-summary">
+            <div class="mc-chip"><span class="chip-label">当月营收</span><span class="chip-value" id="mcRev">¥7,615</span></div>
+            <div class="mc-chip"><span class="chip-label">当月订单</span><span class="chip-value" id="mcOrders">11 单</span></div>
+            <div class="mc-chip"><span class="chip-label">成交客户</span><span class="chip-value" id="mcCust">7 人</span></div>
+            <div class="mc-chip"><span class="chip-label">有成交顾问</span><span class="chip-value" id="mcActive">2 人</span></div>
+        </div>
+        <div class="chart-wrap" style="height: 320px;"><canvas id="mcChart"></canvas></div>
+        <div class="mc-table-wrap">
+            <table>
+                <thead><tr><th>#</th><th>顾问</th><th>订单数</th><th>营收</th><th>成交客户</th><th>客单价</th><th>营收占比</th><th>当月单客价值</th><th>主力产品</th></tr></thead>
+                <tbody id="mcTableBody">
+    <tr>
+        <td>1</td>
+        <td><strong>啦啦</strong></td>
+        <td>7</td>
+        <td>¥6,049</td>
+        <td>4</td>
+        <td>¥864</td>
+        <td>79.4%</td>
+        <td>—</td>
+        <td>轻路</td>
+    </tr>
+    <tr>
+        <td>2</td>
+        <td><strong>赵老师</strong></td>
+        <td>4</td>
+        <td>¥1,567</td>
+        <td>3</td>
+        <td>¥392</td>
+        <td>20.6%</td>
+        <td>¥0.7</td>
+        <td>轻路</td>
+    </tr>
+    <tr style="background:#f8f9fa; font-weight:600;">
+        <td></td>
+        <td>合计/均值</td>
+        <td>11</td>
+        <td>¥7,615</td>
+        <td>7</td>
+        <td>¥692</td>
+        <td>100%</td>
+        <td>—</td>
+        <td>—</td>
+    </tr></tbody>
+            </table>
+        </div>
+        <div class="chart-note">
+            口径：默认展示当月（2026年12月），可切换月份；单客价值 = 当月营收 ÷ 该顾问客户基盘（基盘为累计值，啦啦/ella 等无基盘记录显示「—」）。<br>
+            当月未开单顾问：ella、吴老师、朱老师、王老师、黎老师（顾问总人数 7 人）
+        </div>
     </div>
 </div>
 
@@ -460,7 +530,7 @@ tr:hover td { background: #fafbfc; }
 </div>
 
 <div class="footer">
-    三诺&华大私域成交数据看板 | 数据截至 2026-12-17 | 自动生成于 2026-12-18 17:20
+    三诺&华大私域成交数据看板 | 数据截至 2026-12-17 | 自动生成于 2026-12-21 10:55
 </div>
 
 <script>
@@ -506,6 +576,95 @@ new Chart(document.getElementById('dailyChart'), {
         }
     }
 });
+
+// 当月顾问销售情况（可切换月份）
+const MC_DATA = {"2026-05": {"label": "2026年05月", "orders": 15, "revenue": 6460.52, "customers": 13, "items": [{"name": "赵老师", "orders": 6, "revenue": 3870.93, "customers": 4, "asp": 645.15, "share": 59.9, "vpc": 1.7, "top": "镜脂套组（轻+阻）"}, {"name": "吴老师", "orders": 7, "revenue": 2197.29, "customers": 7, "asp": 313.9, "share": 34.0, "vpc": 0.9, "top": "益休"}, {"name": "王老师", "orders": 2, "revenue": 392.3, "customers": 2, "asp": 196.15, "share": 6.1, "vpc": 0.2, "top": "轻路"}]}, "2026-06": {"label": "2026年06月", "orders": 65, "revenue": 30304.75, "customers": 58, "items": [{"name": "赵老师", "orders": 18, "revenue": 9675.4, "customers": 15, "asp": 537.52, "share": 31.9, "vpc": 4.1, "top": "益畅"}, {"name": "吴老师", "orders": 13, "revenue": 6035.36, "customers": 13, "asp": 464.26, "share": 19.9, "vpc": 2.6, "top": "轻路"}, {"name": "朱老师", "orders": 12, "revenue": 5781.67, "customers": 11, "asp": 481.81, "share": 19.1, "vpc": 3.0, "top": "轻路"}, {"name": "黎老师", "orders": 10, "revenue": 4606.8, "customers": 10, "asp": 460.68, "share": 15.2, "vpc": 4.3, "top": "轻路"}, {"name": "王老师", "orders": 12, "revenue": 4205.52, "customers": 9, "asp": 350.46, "share": 13.9, "vpc": 2.0, "top": "轻路"}]}, "2026-07": {"label": "2026年07月", "orders": 37, "revenue": 29105.86, "customers": 35, "items": [{"name": "黎老师", "orders": 11, "revenue": 12853.36, "customers": 9, "asp": 1168.49, "share": 44.2, "vpc": 12.0, "top": "轻路"}, {"name": "朱老师", "orders": 7, "revenue": 8310.82, "customers": 7, "asp": 1187.26, "share": 28.6, "vpc": 4.3, "top": "益衡+轻路套组"}, {"name": "王老师", "orders": 6, "revenue": 3864.12, "customers": 6, "asp": 644.02, "share": 13.3, "vpc": 1.8, "top": "轻路"}, {"name": "赵老师", "orders": 8, "revenue": 3136.91, "customers": 8, "asp": 392.11, "share": 10.8, "vpc": 1.3, "top": "镜脂套组（轻+阻）"}, {"name": "吴老师", "orders": 5, "revenue": 940.65, "customers": 5, "asp": 188.13, "share": 3.2, "vpc": 0.4, "top": "轻路"}]}, "2026-08": {"label": "2026年08月", "orders": 31, "revenue": 15799.85, "customers": 29, "items": [{"name": "赵老师", "orders": 13, "revenue": 7702.75, "customers": 12, "asp": 592.52, "share": 48.8, "vpc": 3.3, "top": "轻路"}, {"name": "朱老师", "orders": 9, "revenue": 3759.3, "customers": 8, "asp": 417.7, "share": 23.8, "vpc": 1.9, "top": "轻路"}, {"name": "黎老师", "orders": 4, "revenue": 2174.1, "customers": 4, "asp": 543.52, "share": 13.8, "vpc": 2.0, "top": "轻路"}, {"name": "吴老师", "orders": 4, "revenue": 1505.8, "customers": 4, "asp": 376.45, "share": 9.5, "vpc": 0.6, "top": "轻路"}, {"name": "王老师", "orders": 1, "revenue": 657.9, "customers": 1, "asp": 657.9, "share": 4.2, "vpc": 0.3, "top": "益畅"}]}, "2026-09": {"label": "2026年09月", "orders": 22, "revenue": 25583.87, "customers": 22, "items": [{"name": "赵老师", "orders": 14, "revenue": 15178.97, "customers": 14, "asp": 1084.21, "share": 59.3, "vpc": 6.5, "top": "轻路"}, {"name": "朱老师", "orders": 4, "revenue": 8625.4, "customers": 4, "asp": 2156.35, "share": 33.7, "vpc": 4.4, "top": "益衡+轻路套组"}, {"name": "吴老师", "orders": 4, "revenue": 1779.5, "customers": 4, "asp": 444.88, "share": 7.0, "vpc": 0.8, "top": "轻路"}]}, "2026-10": {"label": "2026年10月", "orders": 11, "revenue": 4407.2, "customers": 11, "items": [{"name": "吴老师", "orders": 4, "revenue": 1735.6, "customers": 4, "asp": 433.9, "share": 39.4, "vpc": 0.7, "top": "轻路"}, {"name": "赵老师", "orders": 5, "revenue": 1488.6, "customers": 5, "asp": 297.72, "share": 33.8, "vpc": 0.6, "top": "轻路"}, {"name": "朱老师", "orders": 2, "revenue": 1183.0, "customers": 2, "asp": 591.5, "share": 26.8, "vpc": 0.6, "top": "益衡+轻路套组"}]}, "2026-11": {"label": "2026年11月", "orders": 27, "revenue": 10094.0, "customers": 18, "items": [{"name": "赵老师", "orders": 22, "revenue": 9023.0, "customers": 14, "asp": 410.14, "share": 89.4, "vpc": 3.9, "top": "轻路"}, {"name": "啦啦", "orders": 3, "revenue": 556.0, "customers": 3, "asp": 185.33, "share": 5.5, "vpc": 0, "top": "轻路"}, {"name": "吴老师", "orders": 1, "revenue": 376.0, "customers": 1, "asp": 376.0, "share": 3.7, "vpc": 0.2, "top": "轻路"}, {"name": "ella", "orders": 1, "revenue": 139.0, "customers": 1, "asp": 139.0, "share": 1.4, "vpc": 0, "top": "轻路"}]}, "2026-12": {"label": "2026年12月", "orders": 11, "revenue": 7615.4, "customers": 7, "items": [{"name": "啦啦", "orders": 7, "revenue": 6048.8, "customers": 4, "asp": 864.11, "share": 79.4, "vpc": 0, "top": "轻路"}, {"name": "赵老师", "orders": 4, "revenue": 1566.6, "customers": 3, "asp": 391.65, "share": 20.6, "vpc": 0.7, "top": "轻路"}]}};
+const MC_COLORS = ['#667eea','#764ba2','#4facfe','#43e97b','#30cfd0','#f093fb','#fa709a','#fee140','#a8edea'];
+
+const mcChart = new Chart(document.getElementById('mcChart'), {
+    type: 'bar',
+    data: {
+        labels: [],
+        datasets: [
+            {
+                label: '营收 (¥)',
+                data: [],
+                backgroundColor: MC_COLORS,
+                borderRadius: 6,
+                yAxisID: 'y',
+                order: 1
+            },
+            {
+                label: '订单数',
+                data: [],
+                type: 'line',
+                borderColor: '#43e97b',
+                backgroundColor: 'transparent',
+                borderWidth: 2,
+                pointRadius: 4,
+                pointBackgroundColor: '#43e97b',
+                tension: 0.3,
+                yAxisID: 'y1',
+                order: 0
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'top', labels: { usePointStyle: true } } },
+        scales: {
+            y: { position: 'left', title: { display: true, text: '营收 (¥)' }, grid: { color: '#f0f0f0' } },
+            y1: { position: 'right', title: { display: true, text: '订单数' }, grid: { display: false }, min: 0 }
+        }
+    }
+});
+
+function mcFmt(v) { return '¥' + Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 0 }); }
+
+function mcRender(m) {
+    const d = MC_DATA[m];
+    if (!d) return;
+    const items = d.items;
+    mcChart.data.labels = items.map(it => it.name);
+    mcChart.data.datasets[0].data = items.map(it => it.revenue);
+    mcChart.data.datasets[0].backgroundColor = items.map((_, i) => MC_COLORS[i % MC_COLORS.length]);
+    mcChart.data.datasets[1].data = items.map(it => it.orders);
+    mcChart.update();
+
+    document.getElementById('mcRev').textContent = mcFmt(d.revenue);
+    document.getElementById('mcOrders').textContent = d.orders + ' 单';
+    document.getElementById('mcCust').textContent = d.customers + ' 人';
+    document.getElementById('mcActive').textContent = items.length + ' 人';
+
+    let rows = '';
+    items.forEach((it, i) => {
+        rows += '<tr><td>' + (i + 1) + '</td>'
+              + '<td><strong>' + it.name + '</strong></td>'
+              + '<td>' + it.orders + '</td>'
+              + '<td>' + mcFmt(it.revenue) + '</td>'
+              + '<td>' + it.customers + '</td>'
+              + '<td>¥' + Math.round(it.asp) + '</td>'
+              + '<td>' + it.share + '%</td>'
+              + '<td>' + (it.vpc ? '¥' + Number(it.vpc).toFixed(1) : '—') + '</td>'
+              + '<td>' + it.top + '</td></tr>';
+    });
+    rows += '<tr style="background:#f8f9fa; font-weight:600;">'
+          + '<td></td><td>合计/均值</td>'
+          + '<td>' + d.orders + '</td>'
+          + '<td>' + mcFmt(d.revenue) + '</td>'
+          + '<td>' + d.customers + '</td>'
+          + '<td>¥' + (d.orders ? Math.round(d.revenue / d.orders) : 0) + '</td>'
+          + '<td>100%</td><td>—</td><td>—</td></tr>';
+    document.getElementById('mcTableBody').innerHTML = rows;
+}
+
+const mcSel = document.getElementById('mcMonthSelect');
+if (mcSel) {
+    mcSel.addEventListener('change', function(e) { mcRender(e.target.value); });
+    mcRender(mcSel.value);
+}
 
 // 顾问业绩
 new Chart(document.getElementById('counselorChart'), {
