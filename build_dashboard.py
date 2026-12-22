@@ -192,6 +192,122 @@ except Exception as e:
 total_base = sum(v['base'] for v in base_data.values())
 total_churn_all = sum(v['churn'] for v in base_data.values())
 
+# ─── 1.6 三诺商品销售数据 ───────────────────────────────────
+# 与 §1 的「华大益生菌」订单是两条独立业务线：三诺商城自有商品（慢糖系列、
+# 低计划、百合康保健食品）与 CGM/BGM 设备销售，同样由顾问在社群内推广。
+# 数据源为商城「分销员汇总」导出快照（明细 sheet 为订单级流水）。
+# 取「工作区 data/ 固化副本」与「~/Downloads 最新导出」中 mtime 更新的一个，
+# 保证 ~/Downloads 被清理后看板仍可复现；后续拿到新快照只需覆盖 data/ 副本。
+import glob
+import re
+
+_GOODS_DIR = '/Users/SaciNa/Downloads'
+_GOODS_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', '三诺商品分销员汇总.xlsx')
+
+_goods_cands = []
+if os.path.exists(_GOODS_LOCAL):
+    _goods_cands.append(_GOODS_LOCAL)
+_goods_cands += glob.glob(os.path.join(_GOODS_DIR, '分销员汇总_*.xlsx'))
+
+GOODS_XLSX = max(_goods_cands, key=os.path.getmtime) if _goods_cands else None
+
+GOODS_HEADER_ALIASES = {
+    'sales':    ['分销员', '顾问', '销售顾问', '销售'],
+    'phone':    ['手机号', '手机', '联系电话', '电话'],
+    'order_no': ['订单号', '订单编号'],
+    'product':  ['商品标题', '商品名称', '产品名称', '产品'],
+    'spec':     ['规格', '商品规格'],
+    'amount':   ['成交金额', '实付金额', '金额'],
+    'settle':   ['结算状态'],
+    'status':   ['订单状态'],
+    'time_raw': ['下单时间', '下单日期', '时间'],
+}
+
+# 商品标题前缀是渠道标识，聚合时剥离：「【社群】」「【三诺心选社群专享】」
+_GOODS_PREFIX_RE = re.compile(r'^\s*【([^】]*)】\s*')
+
+
+def norm_goods_title(title):
+    """剥离渠道前缀 + 压缩空白（含全角空格），用于商品聚合 key"""
+    return clean_str(_GOODS_PREFIX_RE.sub('', title))
+
+
+def goods_channel(raw_title):
+    """渠道归类：设备 / 社群 / 社群专享 / 自有品牌（无前缀）"""
+    if '设备销售' in raw_title:
+        return '设备'
+    m = _GOODS_PREFIX_RE.match(raw_title)
+    if m:
+        return '社群专享' if '专享' in m.group(1) else '社群'
+    return '自有品牌'
+
+
+goods_rows = []
+goods_load_error = ''
+if GOODS_XLSX:
+    try:
+        gwb = openpyxl.load_workbook(GOODS_XLSX, data_only=True)
+        gws = gwb['明细'] if '明细' in gwb.sheetnames else gwb.active
+        ghdr = [str(c).strip() if c is not None else '' for c in
+                next(gws.iter_rows(min_row=1, max_row=1, values_only=True))]
+        gcol = {}
+        for key, aliases in GOODS_HEADER_ALIASES.items():
+            for a in aliases:
+                if a in ghdr:
+                    gcol[key] = ghdr.index(a)
+                    break
+
+        def gcell(row, key):
+            i = gcol.get(key)
+            if i is None or i >= len(row):
+                return None
+            return row[i]
+
+        for row in gws.iter_rows(min_row=2, values_only=True):
+            sales = clean_str(gcell(row, 'sales'))
+            title = clean_str(gcell(row, 'product'))
+            if sales in ('合计', '总计'):          # 合计行不是分销员
+                continue
+            amt = gcell(row, 'amount')
+            try:
+                amt = float(amt) if amt not in (None, '') else 0.0
+            except (TypeError, ValueError):
+                amt = 0.0
+            if not title and amt == 0.0:
+                continue
+            if not sales:
+                sales = '未知'
+
+            t = str(gcell(row, 'time_raw') or '').strip()
+            dt = None
+            for fmt in ('%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M', '%Y-%m-%d'):
+                try:
+                    dt = datetime.strptime(t, fmt)
+                    break
+                except ValueError:
+                    pass
+
+            is_dev = '设备销售' in title
+            goods_rows.append({
+                'sales': sales,
+                'phone': clean_str(gcell(row, 'phone')),
+                'order_no': clean_str(gcell(row, 'order_no')),
+                'title_raw': title,
+                'title': norm_goods_title(title),
+                'spec': clean_str(gcell(row, 'spec')),
+                'amount': round(amt, 2),
+                'settle': clean_str(gcell(row, 'settle')),
+                'status': clean_str(gcell(row, 'status')),
+                'datetime': dt,
+                'date': dt.date() if dt else None,
+                'month': dt.strftime('%Y-%m') if dt else '',
+                'is_device': is_dev,
+                'channel': goods_channel(title),
+            })
+    except Exception as e:
+        goods_load_error = str(e)
+        print(f"[WARN] 三诺商品数据加载失败（{e}）")
+
 # ─── 2. 产品分类简化 ───────────────────────────────────────
 def simplify_product(name):
     name = str(name)
@@ -487,6 +603,413 @@ mc_zero = [n for n in sorted(counselor_stats.keys()) if n not in mc_active]
 mc_zero_text = '、'.join(mc_zero) if mc_zero else '无'
 mc_scope_text = ('当月' if cur_month_is_today else '最新有数据月份') + f'（{cur_month.replace("-", "年")}月）'
 
+# ─── 三诺商品销售聚合 ───────────────────────────────────────
+# 口径要点：
+#  1) 全部指标由「明细」行重算，不引用「分销员汇总」表的硬编码合计
+#     （该表「经营品金额」合计单元格为空，直接引用会漏掉 ¥300.70）。
+#  2) BGM/CGM 设备为手工补录行（无手机号/订单号/下单时间），单列为「设备」，
+#     计入金额但不计入订单数与成交客户。
+sg = {
+    'available': bool(goods_rows),
+    'source': GOODS_XLSX or '—',
+    'rows': goods_rows,
+    'total_amount': 0.0,
+    'goods_amount': 0.0,
+    'device_amount': 0.0,
+    'orders': 0,
+    'customer_set': set(),
+    'advisors': [],
+    'products': [],
+    'customers': [],
+    'channels': [],
+    'months': [],
+}
+
+if goods_rows:
+    _ord = [r for r in goods_rows if not r['is_device']]
+    _dev = [r for r in goods_rows if r['is_device']]
+    sg['total_amount'] = round(sum(r['amount'] for r in goods_rows), 2)
+    sg['goods_amount'] = round(sum(r['amount'] for r in _ord), 2)
+    sg['device_amount'] = round(sum(r['amount'] for r in _dev), 2)
+    sg['orders'] = len(_ord)
+    sg['customer_set'] = {r['phone'] for r in _ord if r['phone']}
+
+    # 顾问维度
+    _adv = defaultdict(lambda: {'orders': 0, 'goods_amount': 0.0, 'device_amount': 0.0,
+                                'total_amount': 0.0, 'customers': set(),
+                                'products': Counter(), 'channels': Counter()})
+    for r in goods_rows:
+        a = _adv[r['sales']]
+        a['total_amount'] += r['amount']
+        if r['is_device']:
+            a['device_amount'] += r['amount']
+        else:
+            a['orders'] += 1
+            a['goods_amount'] += r['amount']
+            if r['phone']:
+                a['customers'].add(r['phone'])
+            a['products'][r['title']] += r['amount']
+            a['channels'][r['channel']] += r['amount']
+
+    for name, a in _adv.items():
+        top_p = sorted(a['products'].items(), key=lambda x: (-x[1], x[0]))
+        top_c = sorted(a['channels'].items(), key=lambda x: (-x[1], x[0]))
+        sg['advisors'].append({
+            'name': name,
+            'orders': a['orders'],
+            'goods_amount': round(a['goods_amount'], 2),
+            'device_amount': round(a['device_amount'], 2),
+            'total_amount': round(a['total_amount'], 2),
+            'share': round(a['total_amount'] / sg['total_amount'] * 100, 1) if sg['total_amount'] else 0,
+            'customers': len(a['customers']),
+            'asp': round(a['goods_amount'] / a['orders'], 2) if a['orders'] else 0,
+            'top_product': top_p[0][0] if top_p else '—',
+            'top_channel': top_c[0][0] if top_c else '—',
+        })
+    sg['advisors'].sort(key=lambda x: (-x['total_amount'], x['name']))
+
+    # 商品维度
+    _prod = defaultdict(lambda: {'orders': 0, 'amount': 0.0, 'sales': set(), 'channels': Counter()})
+    for r in goods_rows:
+        p = _prod[r['title'] or r['title_raw']]
+        p['orders'] += 1
+        p['amount'] += r['amount']
+        p['sales'].add(r['sales'])
+        p['channels'][r['channel']] += r['amount']
+    for title, p in _prod.items():
+        ch = sorted(p['channels'].items(), key=lambda x: (-x[1], x[0]))
+        sg['products'].append({
+            'title': title,
+            'orders': p['orders'],
+            'amount': round(p['amount'], 2),
+            'share': round(p['amount'] / sg['total_amount'] * 100, 1) if sg['total_amount'] else 0,
+            'sales': '、'.join(sorted(p['sales'])),
+            'channel': ch[0][0] if ch else '—',
+        })
+    sg['products'].sort(key=lambda x: (-x['amount'], -x['orders'], x['title']))
+
+    # 客户维度
+    _cust = defaultdict(lambda: {'orders': 0, 'amount': 0.0, 'sales': set()})
+    for r in _ord:
+        if not r['phone']:
+            continue
+        c = _cust[r['phone']]
+        c['orders'] += 1
+        c['amount'] += r['amount']
+        c['sales'].add(r['sales'])
+    for phone, c in _cust.items():
+        sg['customers'].append({
+            'phone': phone,
+            'masked': phone[:3] + '****' + phone[-4:] if len(phone) >= 7 else phone,
+            'orders': c['orders'],
+            'amount': round(c['amount'], 2),
+            'sales': '、'.join(sorted(c['sales'])),
+            'repeat': '复购' if c['orders'] > 1 else '首次',
+        })
+    sg['customers'].sort(key=lambda x: (-x['amount'], x['phone']))
+
+    # 渠道维度
+    _ch = defaultdict(lambda: {'orders': 0, 'amount': 0.0})
+    for r in goods_rows:
+        c = _ch[r['channel']]
+        c['orders'] += 1
+        c['amount'] += r['amount']
+    for name, c in _ch.items():
+        sg['channels'].append({
+            'name': name,
+            'orders': c['orders'],
+            'amount': round(c['amount'], 2),
+            'share': round(c['amount'] / sg['total_amount'] * 100, 1) if sg['total_amount'] else 0,
+        })
+    sg['channels'].sort(key=lambda x: (-x['amount'], x['name']))
+
+    # 月度维度（仅经营品订单，设备行无下单时间）
+    _mo = defaultdict(lambda: {'orders': 0, 'amount': 0.0})
+    for r in _ord:
+        if not r['month']:
+            continue
+        m = _mo[r['month']]
+        m['orders'] += 1
+        m['amount'] += r['amount']
+    for m, c in _mo.items():
+        sg['months'].append({'month': m, 'orders': c['orders'], 'amount': round(c['amount'], 2)})
+    sg['months'].sort(key=lambda x: x['month'])
+
+# 三诺商品区块：HTML 片段
+sg_advisor_rows = ""
+for i, a in enumerate(sg['advisors'], 1):
+    sg_advisor_rows += f"""
+            <tr>
+                <td class="sg-nw">{i}</td>
+                <td class="sg-nw"><strong>{a['name']}</strong></td>
+                <td class="sg-nw">{a['orders']}</td>
+                <td class="sg-nw">¥{a['goods_amount']:,.2f}</td>
+                <td class="sg-nw">{'¥' + format(a['device_amount'], ',.2f') if a['device_amount'] else '—'}</td>
+                <td class="sg-nw">¥{a['total_amount']:,.2f}</td>
+                <td class="sg-nw">{a['share']}%</td>
+                <td class="sg-nw">{a['customers']}</td>
+                <td class="sg-nw">¥{a['asp']:,.2f}</td>
+                <td>{a['top_product']}</td>
+                <td class="sg-nw">{a['top_channel']}</td>
+            </tr>"""
+sg_advisor_rows += f"""
+            <tr style="background:#f8f9fa; font-weight:600;">
+                <td></td>
+                <td>合计/均值</td>
+                <td>{sg['orders']}</td>
+                <td>¥{sg['goods_amount']:,.2f}</td>
+                <td>¥{sg['device_amount']:,.2f}</td>
+                <td>¥{sg['total_amount']:,.2f}</td>
+                <td>100%</td>
+                <td>{len(sg['customer_set'])}</td>
+                <td>¥{(sg['goods_amount'] / sg['orders'] if sg['orders'] else 0):,.2f}</td>
+                <td>—</td>
+                <td>—</td>
+            </tr>"""
+
+sg_product_rows = ""
+for i, p in enumerate(sg['products'], 1):
+    sg_product_rows += f"""
+            <tr>
+                <td class="sg-nw">{i}</td>
+                <td>{p['title']}</td>
+                <td class="sg-nw">{p['orders']}</td>
+                <td class="sg-nw">¥{p['amount']:,.2f}</td>
+                <td class="sg-nw">{p['share']}%</td>
+                <td class="sg-nw">{p['sales']}</td>
+                <td class="sg-nw">{p['channel']}</td>
+            </tr>"""
+
+sg_cust_rows = ""
+for i, c in enumerate(sg['customers'], 1):
+    sg_cust_rows += f"""
+            <tr>
+                <td class="sg-nw">{i}</td>
+                <td class="sg-nw">{c['masked']}</td>
+                <td class="sg-nw">{c['sales']}</td>
+                <td class="sg-nw">{c['orders']}</td>
+                <td class="sg-nw">¥{c['amount']:,.2f}</td>
+                <td class="sg-nw">{c['repeat']}</td>
+            </tr>"""
+
+sg_channel_rows = ""
+for c in sg['channels']:
+    sg_channel_rows += f"""
+            <tr>
+                <td class="sg-nw">{c['name']}</td>
+                <td class="sg-nw">{c['orders']}</td>
+                <td class="sg-nw">¥{c['amount']:,.2f}</td>
+                <td class="sg-nw">{c['share']}%</td>
+            </tr>"""
+
+sg_month_rows = ""
+for m in sg['months']:
+    sg_month_rows += f"""
+            <tr>
+                <td class="sg-nw">{m['month'].replace('-', '年')}月</td>
+                <td class="sg-nw">{m['orders']}</td>
+                <td class="sg-nw">¥{m['amount']:,.2f}</td>
+            </tr>"""
+
+# 订单流水表：设备补录行标注出来
+sg_order_rows = ""
+_sg_sorted = sorted(
+    goods_rows,
+    key=lambda r: (r['datetime'] or datetime(1970, 1, 1), r['title']),
+    reverse=True,
+)
+for i, r in enumerate(_sg_sorted, 1):
+    badge = '<span class="badge badge-blue">设备补录</span>' if r['is_device'] else (r['status'] or '—')
+    phone_disp = (r['phone'][:3] + '****' + r['phone'][-4:]) if len(r['phone']) >= 7 else '—'
+    sg_order_rows += f"""
+            <tr>
+                <td class="sg-nw">{i}</td>
+                <td class="sg-nw">{r['sales']}</td>
+                <td class="sg-nw">{phone_disp}</td>
+                <td class="sg-nw">{r['order_no'] or '—'}</td>
+                <td>{r['title_raw']}</td>
+                <td>{r['spec'] or '—'}</td>
+                <td class="sg-nw">¥{r['amount']:,.2f}</td>
+                <td class="sg-nw">{r['settle'] or '—'}</td>
+                <td class="sg-nw">{badge}</td>
+                <td class="sg-nw">{r['datetime'].strftime('%Y-%m-%d %H:%M:%S') if r['datetime'] else '—'}</td>
+            </tr>"""
+
+sg_chart_json = json.dumps({
+    'labels': [a['name'] for a in sg['advisors']],
+    'goods': [a['goods_amount'] for a in sg['advisors']],
+    'device': [a['device_amount'] for a in sg['advisors']],
+    'orders': [a['orders'] for a in sg['advisors']],
+}, ensure_ascii=False)
+
+sg_prod_chart_json = json.dumps({
+    'labels': [p['title'] for p in sg['products']],
+    'values': [p['amount'] for p in sg['products']],
+}, ensure_ascii=False)
+
+# 数据质量提示（实测得出，非模板话术）
+sg_quality = []
+if sg['available']:
+    sg_quality.append('汇总表「经营品金额」合计单元格为空，本区块全部指标由明细行重算，不引用汇总表硬编码值。')
+    if sg['device_amount']:
+        sg_quality.append(f'BGM/CGM 设备为手工补录行（无手机号/订单号/下单时间），单列「设备」，计入金额但不计入订单数与成交客户（占总额 {round(sg["device_amount"] / sg["total_amount"] * 100, 1)}%）。')
+    # 同客户 + 同商品 + 同金额 + 60 秒内的疑似重复录入
+    _seen = defaultdict(list)
+    for r in _ord:
+        _seen[(r['phone'], r['title'], r['amount'])].append(r)
+    for key, lst in _seen.items():
+        if len(lst) > 1:
+            lst2 = sorted(lst, key=lambda x: x['datetime'] or datetime(1970, 1, 1))
+            gap = (lst2[-1]['datetime'] - lst2[0]['datetime']).total_seconds() if lst2[0]['datetime'] else None
+            if gap is not None and gap <= 60:
+                sg_quality.append(f'疑似重复录入：{key[1]}（{key[0][:3]}****{key[0][-4:]}）同额 ¥{key[2]:,.2f} 两单间隔 {int(gap)} 秒，订单数含此 {len(lst)} 单，待业务裁定。')
+    if sg['months']:
+        _span = f"{sg['months'][0]['month']} ~ {sg['months'][-1]['month']}"
+        sg_quality.append(f'快照覆盖区间仅 {_span}（{len(sg["months"])} 个月、{sg["orders"]} 单经营品），非完整周期，勿用于趋势外推。')
+    sg_quality.append('数据源为商城导出快照而非实时流水，需在拿到新快照后覆盖 data/三诺商品分销员汇总.xlsx 并重跑。')
+sg_quality_html = ''.join(f'<br>• {q}' for q in sg_quality)
+
+# 三诺商品区块 HTML（整块在此拼装，主模板只需插入 {sg_block}）
+sg_src_name = os.path.basename(sg['source'])
+if sg['available']:
+    sg_block = f"""
+<div class="sg-wrap">
+<div class="dashboard sg-grid">
+    <div class="card full-width">
+        <div class="card-title">🏪 三诺商品销售顾问明细</div>
+        <div class="sg-banner">
+            <strong>独立业务线</strong>：三诺商城自有商品（慢糖系列 / 低计划 / 百合康保健食品）与 CGM·BGM 设备销售，
+            同样由顾问在社群内推广。与上方「华大益生菌」订单口径完全独立，<strong>不并入上方营收合计</strong>。<br>
+            数据源：<code>{sg_src_name}</code>（商城导出快照）｜覆盖顾问 {len(sg['advisors'])} 人
+            （未出现在快照中的顾问表示该时段无三诺商品成交，非业绩为 0）
+        </div>
+        <div class="mc-summary">
+            <div class="mc-chip"><span class="chip-label">销售额合计</span><span class="chip-value">¥{sg['total_amount']:,.2f}</span></div>
+            <div class="mc-chip"><span class="chip-label">经营品订单</span><span class="chip-value">{sg['orders']} 单</span></div>
+            <div class="mc-chip"><span class="chip-label">成交客户</span><span class="chip-value">{len(sg['customer_set'])} 人</span></div>
+            <div class="mc-chip"><span class="chip-label">覆盖顾问</span><span class="chip-value">{len(sg['advisors'])} 人</span></div>
+            <div class="mc-chip"><span class="chip-label">设备销售</span><span class="chip-value">¥{sg['device_amount']:,.2f}</span></div>
+        </div>
+        <div class="chart-wrap" style="height: 320px;"><canvas id="sgChart"></canvas></div>
+        <div class="mc-table-wrap">
+            <table>
+                <thead><tr><th class="sg-nw">#</th><th class="sg-nw">顾问</th><th class="sg-nw">订单数</th><th class="sg-nw">经营品金额</th><th class="sg-nw">设备金额</th><th class="sg-nw">合计金额</th><th class="sg-nw">营收占比</th><th class="sg-nw">成交客户</th><th class="sg-nw">客单价</th><th>主力商品</th><th class="sg-nw">主力渠道</th></tr></thead>
+                <tbody>{sg_advisor_rows}</tbody>
+            </table>
+        </div>
+        <div class="chart-note">
+            口径：订单数与客单价仅计经营品真实订单，设备补录行不计入；客单价 = 经营品金额 ÷ 订单数；
+            营收占比 = 顾问合计金额 ÷ 全员合计金额 ¥{sg['total_amount']:,.2f}。
+        </div>
+    </div>
+</div>
+
+<div class="dashboard sg-grid">
+    <div class="card">
+        <div class="card-title">🏷️ 商品销售明细</div>
+        <div class="chart-wrap" style="height: 300px;"><canvas id="sgProdChart"></canvas></div>
+        <div class="mc-table-wrap">
+            <table>
+                <thead><tr><th class="sg-nw">#</th><th>商品</th><th class="sg-nw">订单数</th><th class="sg-nw">销售额</th><th class="sg-nw">占比</th><th class="sg-nw">顾问</th><th class="sg-nw">渠道</th></tr></thead>
+                <tbody>{sg_product_rows}</tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-title">👥 客户与渠道分布</div>
+        <div class="sub-title">成交客户</div>
+        <table>
+            <thead><tr><th class="sg-nw">#</th><th class="sg-nw">客户</th><th class="sg-nw">顾问</th><th class="sg-nw">订单数</th><th class="sg-nw">金额</th><th class="sg-nw">类型</th></tr></thead>
+            <tbody>{sg_cust_rows}</tbody>
+        </table>
+        <div class="sub-title">渠道结构</div>
+        <table>
+            <thead><tr><th class="sg-nw">渠道</th><th class="sg-nw">订单数</th><th class="sg-nw">金额</th><th class="sg-nw">占比</th></tr></thead>
+            <tbody>{sg_channel_rows}</tbody>
+        </table>
+        <div class="sub-title">月度趋势（经营品）</div>
+        <table>
+            <thead><tr><th class="sg-nw">月份</th><th class="sg-nw">订单数</th><th class="sg-nw">金额</th></tr></thead>
+            <tbody>{sg_month_rows}</tbody>
+        </table>
+    </div>
+</div>
+
+<div class="dashboard">
+    <div class="card full-width">
+        <div class="card-title">📦 三诺商品订单流水</div>
+        <div class="mc-table-wrap">
+            <table>
+                <thead><tr><th class="sg-nw">#</th><th class="sg-nw">顾问</th><th class="sg-nw">客户</th><th class="sg-nw">订单号</th><th>商品标题</th><th>规格</th><th class="sg-nw">成交金额</th><th class="sg-nw">结算状态</th><th class="sg-nw">订单状态</th><th class="sg-nw">下单时间</th></tr></thead>
+                <tbody>{sg_order_rows}</tbody>
+            </table>
+        </div>
+        <div class="highlight" style="margin-top:16px;">
+            ⚠️ <strong>数据质量与口径提示</strong>：{sg_quality_html}
+        </div>
+    </div>
+</div>
+</div>
+"""
+else:
+    sg_block = """
+<div class="dashboard">
+    <div class="card full-width">
+        <div class="card-title">🏪 三诺商品销售顾问明细</div>
+        <div class="sg-banner">
+            未找到三诺商品数据源（期望 <code>data/三诺商品分销员汇总.xlsx</code> 或 <code>~/Downloads/分销员汇总_*.xlsx</code>）。
+            请放置商城导出的「分销员汇总」快照后重跑构建脚本。
+        </div>
+    </div>
+</div>
+"""
+
+# 三诺商品图表脚本（普通字符串，CSS/JS 花括号无需转义）
+sg_js = """
+// 三诺商品销售顾问明细
+const SG_DATA = __SG_CHART__;
+const SG_PROD = __SG_PROD__;
+
+new Chart(document.getElementById('sgChart'), {
+    type: 'bar',
+    data: {
+        labels: SG_DATA.labels,
+        datasets: [
+            { label: '经营品金额 (¥)', data: SG_DATA.goods, backgroundColor: '#667eea', borderRadius: 6, yAxisID: 'y', order: 2 },
+            { label: '设备金额 (¥)', data: SG_DATA.device, backgroundColor: '#43e97b', borderRadius: 6, yAxisID: 'y', order: 2 },
+            { label: '订单数', data: SG_DATA.orders, type: 'line', borderColor: '#f093fb', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 4, pointBackgroundColor: '#f093fb', tension: 0.3, yAxisID: 'y1', order: 1 }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'top', labels: { usePointStyle: true } } },
+        scales: {
+            x: { stacked: true },
+            y: { stacked: true, position: 'left', title: { display: true, text: '金额 (¥)' }, grid: { color: '#f0f0f0' } },
+            y1: { position: 'right', title: { display: true, text: '订单数' }, grid: { display: false }, min: 0 }
+        }
+    }
+});
+
+new Chart(document.getElementById('sgProdChart'), {
+    type: 'bar',
+    data: {
+        labels: SG_PROD.labels,
+        datasets: [{ label: '销售额 (¥)', data: SG_PROD.values, backgroundColor: '#4facfe', borderRadius: 6 }]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { grid: { color: '#f0f0f0' } } }
+    }
+});
+"""
+sg_js = sg_js.replace('__SG_CHART__', sg_chart_json).replace('__SG_PROD__', sg_prod_chart_json)
+
 # 产品数据
 prod_labels = [p[0] for p in product_sorted]
 prod_values = [round(p[1]['revenue'], 2) for p in product_sorted]
@@ -612,6 +1135,11 @@ tr:hover td {{ background: #fafbfc; }}
 .chip-label {{ font-size: 12px; color: #8a93a3; }}
 .chip-value {{ font-size: 19px; font-weight: 700; color: #33415c; }}
 .mc-table-wrap {{ margin-top: 20px; }}
+.sub-title {{ font-size: 13px; font-weight: 600; color: #6b7484; margin: 16px 0 8px; padding-left: 8px; border-left: 3px solid #667eea; }}
+.sg-banner {{ background: #f0f4ff; border: 1px solid #dbe4ff; border-left: 4px solid #667eea; border-radius: 8px; padding: 12px 16px; font-size: 12.5px; color: #4a5568; margin-bottom: 18px; line-height: 1.7; }}
+.sg-banner code {{ background: #e6ecff; color: #4c51bf; padding: 1px 6px; border-radius: 4px; font-size: 12px; }}
+.dashboard.sg-grid {{ align-items: start; }}
+.sg-wrap td.sg-nw, .sg-wrap th.sg-nw {{ white-space: nowrap; }}
 </style>
 </head>
 <body>
@@ -725,6 +1253,7 @@ tr:hover td {{ background: #fafbfc; }}
     </div>
 </div>
 
+{sg_block}
 <div class="dashboard">
     <div class="card">
         <div class="card-title">🎯 顾问转化率对比</div>
@@ -972,6 +1501,7 @@ if (mcSel) {{
     mcSel.addEventListener('change', function(e) {{ mcRender(e.target.value); }});
     mcRender(mcSel.value);
 }}
+{sg_js}
 
 // 顾问业绩
 new Chart(document.getElementById('counselorChart'), {{

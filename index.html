@@ -43,6 +43,11 @@ tr:hover td { background: #fafbfc; }
 .chip-label { font-size: 12px; color: #8a93a3; }
 .chip-value { font-size: 19px; font-weight: 700; color: #33415c; }
 .mc-table-wrap { margin-top: 20px; }
+.sub-title { font-size: 13px; font-weight: 600; color: #6b7484; margin: 16px 0 8px; padding-left: 8px; border-left: 3px solid #667eea; }
+.sg-banner { background: #f0f4ff; border: 1px solid #dbe4ff; border-left: 4px solid #667eea; border-radius: 8px; padding: 12px 16px; font-size: 12.5px; color: #4a5568; margin-bottom: 18px; line-height: 1.7; }
+.sg-banner code { background: #e6ecff; color: #4c51bf; padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+.dashboard.sg-grid { align-items: start; }
+.sg-wrap td.sg-nw, .sg-wrap th.sg-nw { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -243,6 +248,420 @@ tr:hover td { background: #fafbfc; }
             当月未开单顾问：ella、吴老师、朱老师、王老师、黎老师（顾问总人数 7 人）
         </div>
     </div>
+</div>
+
+
+<div class="sg-wrap">
+<div class="dashboard sg-grid">
+    <div class="card full-width">
+        <div class="card-title">🏪 三诺商品销售顾问明细</div>
+        <div class="sg-banner">
+            <strong>独立业务线</strong>：三诺商城自有商品（慢糖系列 / 低计划 / 百合康保健食品）与 CGM·BGM 设备销售，
+            同样由顾问在社群内推广。与上方「华大益生菌」订单口径完全独立，<strong>不并入上方营收合计</strong>。<br>
+            数据源：<code>三诺商品分销员汇总.xlsx</code>（商城导出快照）｜覆盖顾问 2 人
+            （未出现在快照中的顾问表示该时段无三诺商品成交，非业绩为 0）
+        </div>
+        <div class="mc-summary">
+            <div class="mc-chip"><span class="chip-label">销售额合计</span><span class="chip-value">¥623.70</span></div>
+            <div class="mc-chip"><span class="chip-label">经营品订单</span><span class="chip-value">11 单</span></div>
+            <div class="mc-chip"><span class="chip-label">成交客户</span><span class="chip-value">2 人</span></div>
+            <div class="mc-chip"><span class="chip-label">覆盖顾问</span><span class="chip-value">2 人</span></div>
+            <div class="mc-chip"><span class="chip-label">设备销售</span><span class="chip-value">¥323.00</span></div>
+        </div>
+        <div class="chart-wrap" style="height: 320px;"><canvas id="sgChart"></canvas></div>
+        <div class="mc-table-wrap">
+            <table>
+                <thead><tr><th class="sg-nw">#</th><th class="sg-nw">顾问</th><th class="sg-nw">订单数</th><th class="sg-nw">经营品金额</th><th class="sg-nw">设备金额</th><th class="sg-nw">合计金额</th><th class="sg-nw">营收占比</th><th class="sg-nw">成交客户</th><th class="sg-nw">客单价</th><th>主力商品</th><th class="sg-nw">主力渠道</th></tr></thead>
+                <tbody>
+            <tr>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw"><strong>赵老师</strong></td>
+                <td class="sg-nw">11</td>
+                <td class="sg-nw">¥300.70</td>
+                <td class="sg-nw">¥145.00</td>
+                <td class="sg-nw">¥445.70</td>
+                <td class="sg-nw">71.5%</td>
+                <td class="sg-nw">2</td>
+                <td class="sg-nw">¥27.34</td>
+                <td>慢糖厚切软吐司 400g/箱</td>
+                <td class="sg-nw">社群专享</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">2</td>
+                <td class="sg-nw"><strong>啦啦</strong></td>
+                <td class="sg-nw">0</td>
+                <td class="sg-nw">¥0.00</td>
+                <td class="sg-nw">¥178.00</td>
+                <td class="sg-nw">¥178.00</td>
+                <td class="sg-nw">28.5%</td>
+                <td class="sg-nw">0</td>
+                <td class="sg-nw">¥0.00</td>
+                <td>—</td>
+                <td class="sg-nw">—</td>
+            </tr>
+            <tr style="background:#f8f9fa; font-weight:600;">
+                <td></td>
+                <td>合计/均值</td>
+                <td>11</td>
+                <td>¥300.70</td>
+                <td>¥323.00</td>
+                <td>¥623.70</td>
+                <td>100%</td>
+                <td>2</td>
+                <td>¥27.34</td>
+                <td>—</td>
+                <td>—</td>
+            </tr></tbody>
+            </table>
+        </div>
+        <div class="chart-note">
+            口径：订单数与客单价仅计经营品真实订单，设备补录行不计入；客单价 = 经营品金额 ÷ 订单数；
+            营收占比 = 顾问合计金额 ÷ 全员合计金额 ¥623.70。
+        </div>
+    </div>
+</div>
+
+<div class="dashboard sg-grid">
+    <div class="card">
+        <div class="card-title">🏷️ 商品销售明细</div>
+        <div class="chart-wrap" style="height: 300px;"><canvas id="sgProdChart"></canvas></div>
+        <div class="mc-table-wrap">
+            <table>
+                <thead><tr><th class="sg-nw">#</th><th>商品</th><th class="sg-nw">订单数</th><th class="sg-nw">销售额</th><th class="sg-nw">占比</th><th class="sg-nw">顾问</th><th class="sg-nw">渠道</th></tr></thead>
+                <tbody>
+            <tr>
+                <td class="sg-nw">1</td>
+                <td>CGM设备销售</td>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw">¥178.00</td>
+                <td class="sg-nw">28.5%</td>
+                <td class="sg-nw">啦啦</td>
+                <td class="sg-nw">设备</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">2</td>
+                <td>BGM设备销售</td>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw">¥145.00</td>
+                <td class="sg-nw">23.2%</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">设备</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">3</td>
+                <td>慢糖厚切软吐司 400g/箱</td>
+                <td class="sg-nw">2</td>
+                <td class="sg-nw">¥141.80</td>
+                <td class="sg-nw">22.7%</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">社群专享</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">4</td>
+                <td>慢教授丨慢糖流心蛋卷100g</td>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw">¥39.80</td>
+                <td class="sg-nw">6.4%</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">社群专享</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">5</td>
+                <td>慢糖家、鹰嘴豆熔岩黑巧脆（1盒12包）</td>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw">¥29.90</td>
+                <td class="sg-nw">4.8%</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">社群专享</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">6</td>
+                <td>百合康牌西洋参淫羊藿马鹿茸软胶囊 缓解体力疲劳</td>
+                <td class="sg-nw">3</td>
+                <td class="sg-nw">¥29.70</td>
+                <td class="sg-nw">4.8%</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">社群</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">7</td>
+                <td>低计划非油炸荞麦方便面</td>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw">¥19.90</td>
+                <td class="sg-nw">3.2%</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">社群</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">8</td>
+                <td>低计划全麦杂粮薄饼 200g/盒</td>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw">¥19.80</td>
+                <td class="sg-nw">3.2%</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">自有品牌</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">9</td>
+                <td>低计划低GI谷物饼干 葱香味</td>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw">¥9.90</td>
+                <td class="sg-nw">1.6%</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">社群</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">10</td>
+                <td>百合康®维生素C含片（甜橙味）补充维生素C</td>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw">¥9.90</td>
+                <td class="sg-nw">1.6%</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">社群</td>
+            </tr></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-title">👥 客户与渠道分布</div>
+        <div class="sub-title">成交客户</div>
+        <table>
+            <thead><tr><th class="sg-nw">#</th><th class="sg-nw">客户</th><th class="sg-nw">顾问</th><th class="sg-nw">订单数</th><th class="sg-nw">金额</th><th class="sg-nw">类型</th></tr></thead>
+            <tbody>
+            <tr>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw">173****0951</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">5</td>
+                <td class="sg-nw">¥181.50</td>
+                <td class="sg-nw">复购</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">2</td>
+                <td class="sg-nw">186****3706</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">6</td>
+                <td class="sg-nw">¥119.20</td>
+                <td class="sg-nw">复购</td>
+            </tr></tbody>
+        </table>
+        <div class="sub-title">渠道结构</div>
+        <table>
+            <thead><tr><th class="sg-nw">渠道</th><th class="sg-nw">订单数</th><th class="sg-nw">金额</th><th class="sg-nw">占比</th></tr></thead>
+            <tbody>
+            <tr>
+                <td class="sg-nw">设备</td>
+                <td class="sg-nw">2</td>
+                <td class="sg-nw">¥323.00</td>
+                <td class="sg-nw">51.8%</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">社群专享</td>
+                <td class="sg-nw">4</td>
+                <td class="sg-nw">¥211.50</td>
+                <td class="sg-nw">33.9%</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">社群</td>
+                <td class="sg-nw">6</td>
+                <td class="sg-nw">¥69.40</td>
+                <td class="sg-nw">11.1%</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">自有品牌</td>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw">¥19.80</td>
+                <td class="sg-nw">3.2%</td>
+            </tr></tbody>
+        </table>
+        <div class="sub-title">月度趋势（经营品）</div>
+        <table>
+            <thead><tr><th class="sg-nw">月份</th><th class="sg-nw">订单数</th><th class="sg-nw">金额</th></tr></thead>
+            <tbody>
+            <tr>
+                <td class="sg-nw">2026年11月</td>
+                <td class="sg-nw">8</td>
+                <td class="sg-nw">¥190.00</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">2026年12月</td>
+                <td class="sg-nw">3</td>
+                <td class="sg-nw">¥110.70</td>
+            </tr></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="dashboard">
+    <div class="card full-width">
+        <div class="card-title">📦 三诺商品订单流水</div>
+        <div class="mc-table-wrap">
+            <table>
+                <thead><tr><th class="sg-nw">#</th><th class="sg-nw">顾问</th><th class="sg-nw">客户</th><th class="sg-nw">订单号</th><th>商品标题</th><th>规格</th><th class="sg-nw">成交金额</th><th class="sg-nw">结算状态</th><th class="sg-nw">订单状态</th><th class="sg-nw">下单时间</th></tr></thead>
+                <tbody>
+            <tr>
+                <td class="sg-nw">1</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">186****3706</td>
+                <td class="sg-nw">E20261216100041031900169</td>
+                <td>【社群】低计划低GI谷物饼干 葱香味</td>
+                <td>【1盒】低计划低GI谷物饼干 葱香味 288g/盒</td>
+                <td class="sg-nw">¥9.90</td>
+                <td class="sg-nw">无佣金</td>
+                <td class="sg-nw">已发货</td>
+                <td class="sg-nw">2026-12-16 10:00:43</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">2</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">186****3706</td>
+                <td class="sg-nw">E20261203152534049804129</td>
+                <td>【三诺心选社群专享】慢糖家、鹰嘴豆熔岩黑巧脆（1盒12包）</td>
+                <td>【第2盒半价】1盒可可黑巧脆+1盒香草黑巧脆</td>
+                <td class="sg-nw">¥29.90</td>
+                <td class="sg-nw">无佣金</td>
+                <td class="sg-nw">已完成</td>
+                <td class="sg-nw">2026-12-03 15:25:35</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">3</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">173****0951</td>
+                <td class="sg-nw">E20261203100740078404099</td>
+                <td>【三诺心选社群专享】慢糖厚切软吐司 400g/箱</td>
+                <td>【3箱85折】慢糖厚切软吐司400g*3箱装(共24袋)</td>
+                <td class="sg-nw">¥70.90</td>
+                <td class="sg-nw">无佣金</td>
+                <td class="sg-nw">已完成</td>
+                <td class="sg-nw">2026-12-03 10:07:41</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">4</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">186****3706</td>
+                <td class="sg-nw">E20261117165435093202213</td>
+                <td>【三诺心选社群专享】慢教授丨慢糖流心蛋卷100g</td>
+                <td>流心蛋卷100g*3袋（到手30根）</td>
+                <td class="sg-nw">¥39.80</td>
+                <td class="sg-nw">无佣金</td>
+                <td class="sg-nw">已完成</td>
+                <td class="sg-nw">2026-11-17 16:54:36</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">5</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">173****0951</td>
+                <td class="sg-nw">E20261113093054078402161</td>
+                <td>【三诺心选社群专享】慢糖厚切软吐司 400g/箱</td>
+                <td>【3箱85折】慢糖厚切软吐司400g*3箱装(共24袋)</td>
+                <td class="sg-nw">¥70.90</td>
+                <td class="sg-nw">无佣金</td>
+                <td class="sg-nw">已完成</td>
+                <td class="sg-nw">2026-11-13 09:30:55</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">6</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">186****3706</td>
+                <td class="sg-nw">E20261106112917049802119</td>
+                <td>低计划全麦杂粮薄饼 200g/盒</td>
+                <td>紫薯味1盒</td>
+                <td class="sg-nw">¥19.80</td>
+                <td class="sg-nw">无佣金</td>
+                <td class="sg-nw">已完成</td>
+                <td class="sg-nw">2026-11-06 11:29:18</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">7</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">173****0951</td>
+                <td class="sg-nw">E20261106110447025406197</td>
+                <td>【社群】百合康牌西洋参淫羊藿马鹿茸软胶囊 缓解体力疲劳</td>
+                <td>60粒/瓶*1</td>
+                <td class="sg-nw">¥9.90</td>
+                <td class="sg-nw">无佣金</td>
+                <td class="sg-nw">已完成</td>
+                <td class="sg-nw">2026-11-06 11:04:48</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">8</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">173****0951</td>
+                <td class="sg-nw">E20261106110050014106179</td>
+                <td>【社群】百合康®维生素C含片（甜橙味）补充维生素C</td>
+                <td>30粒/瓶*1</td>
+                <td class="sg-nw">¥9.90</td>
+                <td class="sg-nw">无佣金</td>
+                <td class="sg-nw">已完成</td>
+                <td class="sg-nw">2026-11-06 11:00:51</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">9</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">173****0951</td>
+                <td class="sg-nw">E20261106105905014102169</td>
+                <td>【社群】低计划非油炸荞麦方便面</td>
+                <td>【2盒装】7袋/盒，共计14袋</td>
+                <td class="sg-nw">¥19.90</td>
+                <td class="sg-nw">无佣金</td>
+                <td class="sg-nw">已完成</td>
+                <td class="sg-nw">2026-11-06 10:59:07</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">10</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">186****3706</td>
+                <td class="sg-nw">E20261106100139037802133</td>
+                <td>【社群】百合康牌西洋参淫羊藿马鹿茸软胶囊 缓解体力疲劳</td>
+                <td>60粒/瓶*1</td>
+                <td class="sg-nw">¥9.90</td>
+                <td class="sg-nw">无佣金</td>
+                <td class="sg-nw">已完成</td>
+                <td class="sg-nw">2026-11-06 10:01:40</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">11</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">186****3706</td>
+                <td class="sg-nw">E20261106100056026706179</td>
+                <td>【社群】百合康牌西洋参淫羊藿马鹿茸软胶囊 缓解体力疲劳</td>
+                <td>60粒/瓶*1</td>
+                <td class="sg-nw">¥9.90</td>
+                <td class="sg-nw">无佣金</td>
+                <td class="sg-nw">已完成</td>
+                <td class="sg-nw">2026-11-06 10:00:57</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">12</td>
+                <td class="sg-nw">啦啦</td>
+                <td class="sg-nw">—</td>
+                <td class="sg-nw">—</td>
+                <td>CGM设备销售</td>
+                <td>—</td>
+                <td class="sg-nw">¥178.00</td>
+                <td class="sg-nw">新增</td>
+                <td class="sg-nw"><span class="badge badge-blue">设备补录</span></td>
+                <td class="sg-nw">—</td>
+            </tr>
+            <tr>
+                <td class="sg-nw">13</td>
+                <td class="sg-nw">赵老师</td>
+                <td class="sg-nw">—</td>
+                <td class="sg-nw">—</td>
+                <td>BGM设备销售</td>
+                <td>—</td>
+                <td class="sg-nw">¥145.00</td>
+                <td class="sg-nw">新增</td>
+                <td class="sg-nw"><span class="badge badge-blue">设备补录</span></td>
+                <td class="sg-nw">—</td>
+            </tr></tbody>
+            </table>
+        </div>
+        <div class="highlight" style="margin-top:16px;">
+            ⚠️ <strong>数据质量与口径提示</strong>：<br>• 汇总表「经营品金额」合计单元格为空，本区块全部指标由明细行重算，不引用汇总表硬编码值。<br>• BGM/CGM 设备为手工补录行（无手机号/订单号/下单时间），单列「设备」，计入金额但不计入订单数与成交客户（占总额 51.8%）。<br>• 疑似重复录入：百合康牌西洋参淫羊藿马鹿茸软胶囊 缓解体力疲劳（186****3706）同额 ¥9.90 两单间隔 43 秒，订单数含此 2 单，待业务裁定。<br>• 快照覆盖区间仅 2026-11 ~ 2026-12（2 个月、11 单经营品），非完整周期，勿用于趋势外推。<br>• 数据源为商城导出快照而非实时流水，需在拿到新快照后覆盖 data/三诺商品分销员汇总.xlsx 并重跑。
+        </div>
+    </div>
+</div>
 </div>
 
 <div class="dashboard">
@@ -530,7 +949,7 @@ tr:hover td { background: #fafbfc; }
 </div>
 
 <div class="footer">
-    三诺&华大私域成交数据看板 | 数据截至 2026-12-17 | 自动生成于 2026-12-21 17:20
+    三诺&华大私域成交数据看板 | 数据截至 2026-12-17 | 自动生成于 2026-12-22 11:48
 </div>
 
 <script>
@@ -665,6 +1084,49 @@ if (mcSel) {
     mcSel.addEventListener('change', function(e) { mcRender(e.target.value); });
     mcRender(mcSel.value);
 }
+
+// 三诺商品销售顾问明细
+const SG_DATA = {"labels": ["赵老师", "啦啦"], "goods": [300.7, 0.0], "device": [145.0, 178.0], "orders": [11, 0]};
+const SG_PROD = {"labels": ["CGM设备销售", "BGM设备销售", "慢糖厚切软吐司 400g/箱", "慢教授丨慢糖流心蛋卷100g", "慢糖家、鹰嘴豆熔岩黑巧脆（1盒12包）", "百合康牌西洋参淫羊藿马鹿茸软胶囊 缓解体力疲劳", "低计划非油炸荞麦方便面", "低计划全麦杂粮薄饼 200g/盒", "低计划低GI谷物饼干 葱香味", "百合康®维生素C含片（甜橙味）补充维生素C"], "values": [178.0, 145.0, 141.8, 39.8, 29.9, 29.7, 19.9, 19.8, 9.9, 9.9]};
+
+new Chart(document.getElementById('sgChart'), {
+    type: 'bar',
+    data: {
+        labels: SG_DATA.labels,
+        datasets: [
+            { label: '经营品金额 (¥)', data: SG_DATA.goods, backgroundColor: '#667eea', borderRadius: 6, yAxisID: 'y', order: 2 },
+            { label: '设备金额 (¥)', data: SG_DATA.device, backgroundColor: '#43e97b', borderRadius: 6, yAxisID: 'y', order: 2 },
+            { label: '订单数', data: SG_DATA.orders, type: 'line', borderColor: '#f093fb', backgroundColor: 'transparent', borderWidth: 2, pointRadius: 4, pointBackgroundColor: '#f093fb', tension: 0.3, yAxisID: 'y1', order: 1 }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'top', labels: { usePointStyle: true } } },
+        scales: {
+            x: { stacked: true },
+            y: { stacked: true, position: 'left', title: { display: true, text: '金额 (¥)' }, grid: { color: '#f0f0f0' } },
+            y1: { position: 'right', title: { display: true, text: '订单数' }, grid: { display: false }, min: 0 }
+        }
+    }
+});
+
+new Chart(document.getElementById('sgProdChart'), {
+    type: 'bar',
+    data: {
+        labels: SG_PROD.labels,
+        datasets: [{ label: '销售额 (¥)', data: SG_PROD.values, backgroundColor: '#4facfe', borderRadius: 6 }]
+    },
+    options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { x: { grid: { color: '#f0f0f0' } } }
+    }
+});
+
 
 // 顾问业绩
 new Chart(document.getElementById('counselorChart'), {
