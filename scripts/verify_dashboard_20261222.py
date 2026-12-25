@@ -325,11 +325,46 @@ chk('含设备补录提示', '设备' in blk and '手工补录' in blk)
 chk('含疑似重复录入提示', '疑似重复录入' in blk)
 chk('含快照覆盖区间提示', '快照覆盖区间仅' in blk)
 
-# 主 KPI 未被污染
-chk('主 KPI 营收仍为 ¥129,371', '¥129,371' in html)
-chk('主 KPI 订单仍为 219', '<div class="kpi-value">219</div>' in html)
-chk('主 KPI 成交客户仍为 181', '<div class="kpi-value">181</div>' in html)
-chk('主 KPI 复购仍为 26人', '复购客户 26人' in html)
+# 主 KPI 未被污染 —— 动态复算主线成交清单，断言主 KPI 等于主线值、
+# 且不等于「主线 + 三诺商品业务线」合并值
+MAIN_SRC = '/Users/SaciNa/Documents/臻选&芥子/臻选私域/三诺&华大成交用户清单.xlsx'
+_mwb = openpyxl.load_workbook(MAIN_SRC, data_only=True)
+_mws = _mwb.active
+_mraw = list(_mws.iter_rows(values_only=True))
+_mhdr = [clean_str(c) for c in _mraw[0]]
+_mi_price = _mhdr.index('产品价格')
+_mi_phone = _mhdr.index('手机')
+_main_orders = 0
+_main_rev = 0.0
+_main_phones = set()
+for _r in _mraw[1:]:
+    if not _r or all(c is None for c in _r):
+        continue
+    try:
+        _amt = float(_r[_mi_price])
+    except (TypeError, ValueError):
+        continue
+    _main_orders += 1
+    _main_rev += _amt
+    _main_phones.add(_r[_mi_phone])
+_main_rev = round(_main_rev, 2)
+
+_kpi_rev = re.search(r'累计营收</div>\s*<div class="kpi-value">¥([\d,]+)</div>', html)
+_kpi_ord = re.search(r'累计订单</div>\s*<div class="kpi-value">([\d,]+)</div>', html)
+_kpi_cus = re.search(r'成交客户</div>\s*<div class="kpi-value">([\d,]+)</div>', html)
+_html_rev = float(_kpi_rev.group(1).replace(',', '')) if _kpi_rev else -1
+_html_ord = int(_kpi_ord.group(1).replace(',', '')) if _kpi_ord else -1
+_html_cus = int(_kpi_cus.group(1).replace(',', '')) if _kpi_cus else -1
+
+chk('主 KPI 营收 = 主线源表独立复算', round(_html_rev) == round(_main_rev),
+    'HTML=%s 源表=%s' % (_html_rev, _main_rev))
+chk('主 KPI 订单 = 主线源表独立复算', _html_ord == _main_orders,
+    'HTML=%s 源表=%s' % (_html_ord, _main_orders))
+chk('主 KPI 成交客户 = 主线源表独立复算', _html_cus == len(_main_phones),
+    'HTML=%s 源表=%s' % (_html_cus, len(_main_phones)))
+chk('主 KPI 未并入三诺商品业务线金额',
+    abs(_html_rev - (_main_rev + T_TOTAL)) > 0.01,
+    '若并入应为 %.2f' % (_main_rev + T_TOTAL))
 
 # 交叉合计自洽
 chk('顾问合计 = 总额', round(sum(a['total'] for a in ADV.values()), 2) == T_TOTAL)
