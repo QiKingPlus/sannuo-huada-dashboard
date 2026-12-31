@@ -195,12 +195,13 @@ total_churn_all = sum(v['churn'] for v in base_data.values())
 # ─── 1.6 三诺商品销售数据 ───────────────────────────────────
 # 与 §1 的「华大益生菌」订单是两条独立业务线：三诺商城自有商品（慢糖系列、
 # 低计划、百合康保健食品）与 CGM/BGM 设备销售，同样由顾问在社群内推广。
-# 数据源为商城「分销员汇总」导出快照（明细 sheet 为订单级流水）。
-# 取「工作区 data/ 固化副本」与「~/Downloads 最新导出」中 mtime 更新的一个，
-# 保证 ~/Downloads 被清理后看板仍可复现；后续拿到新快照只需覆盖 data/ 副本。
+# 数据源为「三诺自营商品成交订单.xlsx」（2026-12-29 用户迁至私域目录并改名，明细 sheet 为订单级流水）。
+# 优先读该权威路径；若不存在则回退「工作区 data/ 固化副本」与「~/Downloads 分销员汇总_*.xlsx」中 mtime 更新的一个，
+# 保证源文件暂时不可用时看板仍可复现；后续更新直接替换权威路径文件即可。
 import glob
 import re
 
+_GOODS_CANON = '/Users/SaciNa/Documents/臻选&芥子/臻选私域/三诺自营商品成交订单.xlsx'
 _GOODS_DIR = '/Users/SaciNa/Downloads'
 _GOODS_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', '三诺商品分销员汇总.xlsx')
 
@@ -209,7 +210,10 @@ if os.path.exists(_GOODS_LOCAL):
     _goods_cands.append(_GOODS_LOCAL)
 _goods_cands += glob.glob(os.path.join(_GOODS_DIR, '分销员汇总_*.xlsx'))
 
-GOODS_XLSX = max(_goods_cands, key=os.path.getmtime) if _goods_cands else None
+if os.path.exists(_GOODS_CANON):
+    GOODS_XLSX = _GOODS_CANON
+else:
+    GOODS_XLSX = max(_goods_cands, key=os.path.getmtime) if _goods_cands else None
 
 GOODS_HEADER_ALIASES = {
     'sales':    ['分销员', '顾问', '销售顾问', '销售'],
@@ -606,7 +610,7 @@ mc_scope_text = ('当月' if cur_month_is_today else '最新有数据月份') + 
 # ─── 三诺商品销售聚合 ───────────────────────────────────────
 # 口径要点：
 #  1) 全部指标由「明细」行重算，不引用「分销员汇总」表的硬编码合计
-#     （该表「经营品金额」合计单元格为空，直接引用会漏掉 ¥300.70）。
+#     （该表汇总 sheet「经营品金额」合计单元格可能为空，直接引用会漏掉经营品金额）。
 #  2) BGM/CGM 设备为手工补录行（无手机号/订单号/下单时间），单列为「设备」，
 #     计入金额但不计入订单数与成交客户。
 sg = {
@@ -852,7 +856,7 @@ sg_quality = []
 if sg['available']:
     sg_quality.append('汇总表「经营品金额」合计单元格为空，本区块全部指标由明细行重算，不引用汇总表硬编码值。')
     if sg['device_amount']:
-        sg_quality.append(f'BGM/CGM 设备为手工补录行（无手机号/订单号/下单时间），单列「设备」，计入金额但不计入订单数与成交客户（占总额 {round(sg["device_amount"] / sg["total_amount"] * 100, 1)}%）。')
+        sg_quality.append(f'BGM/CGM 设备行（含手工补录行及带订单号的销售流水）单列「设备」，计入金额但不计入经营品订单数与成交客户（占总额 {round(sg["device_amount"] / sg["total_amount"] * 100, 1)}%）。')
     # 同客户 + 同商品 + 同金额 + 60 秒内的疑似重复录入
     _seen = defaultdict(list)
     for r in _ord:
@@ -866,7 +870,7 @@ if sg['available']:
     if sg['months']:
         _span = f"{sg['months'][0]['month']} ~ {sg['months'][-1]['month']}"
         sg_quality.append(f'快照覆盖区间仅 {_span}（{len(sg["months"])} 个月、{sg["orders"]} 单经营品），非完整周期，勿用于趋势外推。')
-    sg_quality.append('数据源为商城导出快照而非实时流水，需在拿到新快照后覆盖 data/三诺商品分销员汇总.xlsx 并重跑。')
+    sg_quality.append('数据源为商城导出快照而非实时流水，后续更新请覆盖「臻选私域/三诺自营商品成交订单.xlsx」并重跑；旧副本 data/三诺商品分销员汇总.xlsx 仅作回退。')
 sg_quality_html = ''.join(f'<br>• {q}' for q in sg_quality)
 
 # 三诺商品区块 HTML（整块在此拼装，主模板只需插入 {sg_block}）
@@ -957,8 +961,8 @@ else:
     <div class="card full-width">
         <div class="card-title">🏪 三诺商品销售顾问明细</div>
         <div class="sg-banner">
-            未找到三诺商品数据源（期望 <code>data/三诺商品分销员汇总.xlsx</code> 或 <code>~/Downloads/分销员汇总_*.xlsx</code>）。
-            请放置商城导出的「分销员汇总」快照后重跑构建脚本。
+            未找到三诺商品数据源（期望 <code>~/Documents/臻选&amp;芥子/臻选私域/三诺自营商品成交订单.xlsx</code>，或回退 <code>data/三诺商品分销员汇总.xlsx</code> / <code>~/Downloads/分销员汇总_*.xlsx</code>）。
+            请放置商城导出的快照后重跑构建脚本。
         </div>
     </div>
 </div>

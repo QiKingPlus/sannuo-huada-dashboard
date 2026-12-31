@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """看板「三诺商品销售顾问明细」区块交叉校验（2026-12-22 新增）
 
-独立于 build_dashboard.py，直接从源表（data/三诺商品分销员汇总.xlsx 的「明细」sheet）
+独立于 build_dashboard.py，直接从源表（臻选私域/三诺自营商品成交订单.xlsx 的「明细」sheet）
 复算全部指标，再与生成的 HTML 逐项比对：
   1) 源表独立复算：顾问 / 商品 / 客户 / 渠道 / 月度 五维聚合
   2) HTML 区块结构：chips、顾问表、商品表、客户表、渠道表、月度表、订单流水表
@@ -18,7 +18,8 @@ from datetime import datetime
 import openpyxl
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, 'data', '三诺商品分销员汇总.xlsx')
+_CANON = '/Users/SaciNa/Documents/臻选&芥子/臻选私域/三诺自营商品成交订单.xlsx'
+SRC = _CANON if os.path.exists(_CANON) else os.path.join(ROOT, 'data', '三诺商品分销员汇总.xlsx')
 HTML = os.path.join(ROOT, '三诺华大数据看板.html')
 
 PASS = FAIL = 0
